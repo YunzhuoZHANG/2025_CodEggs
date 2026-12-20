@@ -15,11 +15,12 @@ Use a read-only input tree. Put the three absolute directory names from `config/
 
 Use Python 3.11 with numpy 1.24.3, scipy 1.10.1, pandas 1.5.3, netCDF4 1.6.4, PyYAML 6.0.1, matplotlib 3.7.1, Pillow 10.4.0, Cartopy 0.24.1, Shapely 2.0.6 and pyproj 3.6.1. The reference used DejaVu Sans, R 3.6.3, GNU time and Poppler (pdftotext, pdftoppm). Preserve the reference environment for exact raster checks.
 
-In a fresh job directory containing only the private paths file, set `repo` to the absolute checkout path and select a standard CPU allocation. Keep the checkout fixed until completion.
+In a fresh job directory containing only the private paths file, set `repo` to the absolute checkout path and select a standard CPU allocation. Keep the checkout fixed until completion. The job directory and the checkout, input root, map directory and reference directory must be disjoint after symlink resolution. Neither may contain the other. Slurm opens logs before the script runs, so choose a verified independent job directory and set both log paths at submission.
 
 ```bash
 sha=$(git -C "$repo" rev-parse HEAD)
-sbatch --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=6G --time=00:15:00 \
+sbatch --output="$PWD/%j.out" --error="$PWD/%j.err" \
+  --nodes=1 --ntasks=1 --cpus-per-task=2 --mem=6G --time=00:15:00 \
   "$repo/scripts/verify.sh" "$repo" "$sha"
 ```
 

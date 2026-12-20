@@ -7,9 +7,11 @@ import sys
 
 import numpy as np
 import pandas as pd
-import yaml
 from scipy.io import loadmat
 
+from contracts import (PERIODS, TAIL_LABEL, check_categories, check_months,
+                       check_overall, read_reference, table_pairs)
+from run_paths import checked_paths
 from core import (CFG, YEARS, YEAR0, REGION_NAMES, REGIONAL_PERIODS, CLASS_NAMES,
                   annual_class_counts, bootstrap, load_inputs, monthly_sst, table_s1)
 
@@ -63,11 +65,10 @@ def audit(root, reference, out):
            'annual series delivery checksum')
     print('PASS 2 x 104 x 5 annual values')
     results = reference/'results'
-    tail = json.loads((results/'tail4-summary.json').read_text())
+    tail = read_reference(results/'tail4-summary.json')
     table = table_s1(data['moving'])
-    original = json.loads((results/'table1-summary.json').read_text())
-    verify(len(table)==8, 'region count')
-    for row, main, last in zip(table,original,tail['table'],strict=True):
+    original = read_reference(results/'table1-summary.json')
+    for row, main, last in table_pairs(table, original, tail['table']):
         for expected in (main,last):
             for key, value in expected.items():
                 if expected is last and key=='peak_period':
@@ -82,7 +83,10 @@ def audit(root, reference, out):
         print('S1', item['region'], *(item[k] for k in columns), item['peak_period'])
     print('PASS TableS1 48 means/SD/CI/n, formatted cells and 8 peaks')
     summaries = []
-    for row in json.loads((results/'overall-summary.json').read_text())+tail['overall']:
+    overall = read_reference(results/'overall-summary.json')
+    check_overall(overall, PERIODS, 'main overall')
+    check_overall(tail['overall'], [TAIL_LABEL], 'tail overall')
+    for row in overall + tail['overall']:
         base,metric,period = (row[k] for k in ('baseline','metric','period'))
         lo,hi = map(int, period.split()[0].split('-'))
         series = counts[base].mean(axis=0)[lo-YEAR0:hi-YEAR0+1]
@@ -91,18 +95,22 @@ def audit(root, reference, out):
         stats = bootstrap(values,seed)
         compare(stats+[len(values)], [row[k] for k in ('mean_days_per_year','sd','ci95_low','ci95_high','n_years')],period)
         summaries.append([base,metric,period,*stats])
-    verify(len(summaries)==24,'overall row count')
-    pd.DataFrame(summaries,columns=['baseline','metric','period','mean','sd','low','high']).to_csv(out/'overall.csv',index=False)
-    print('PASS overall 24 estimates including tail')
+    output = pd.DataFrame(summaries, columns=['baseline','metric','period','mean','sd','low','high'])
+    check_overall(output.to_dict('records'), PERIODS + [TAIL_LABEL], 'overall.csv')
+    output.to_csv(out/'overall.csv', index=False)
+    check_overall(pd.read_csv(out/'overall.csv').to_dict('records'),
+                  PERIODS + [TAIL_LABEL], 'written overall.csv')
+    print('PASS overall 24 unique estimates including tail, CSV verified')
     category = pd.read_csv(results/'all-category-statistics.csv')
-    verify(len(category)==60,'class row count')
+    check_categories(category)
     for row in category.itertuples():
         lo,hi = map(int,row.period.split('-'))
         values = np.array(annual[row.baseline])[lo-YEAR0:hi-YEAR0+1,CLASS_NAMES.index(row.metric)]
         seed = CFG['bootstrap']['overall_seed_base']+len(row.baseline)+len(row.metric)+len(row.period)
-        compare(bootstrap(values,seed),[row.mean,row.sd,row.ci_low,row.ci_high],row.period)
+        compare(bootstrap(values,seed)+[len(values)],
+                [row.mean,row.sd,row.ci_low,row.ci_high,row.n_years],row.period)
     month = pd.read_csv(results/'monthly-samples.csv')
-    verify(len(month)==1152,'month row count')
+    check_months(month)
     cache = {(b,lo,hi): monthly_sst(data[b],lo,hi) for b in data
              for lo,hi in REGIONAL_PERIODS+[CFG['tail']]}
     for row in month.itertuples():
@@ -115,11 +123,9 @@ def audit(root, reference, out):
 
 
 def main():
-    paths = yaml.safe_load(Path(sys.argv[1]).read_text())
-    root, ref, maps = [Path(paths[k]).resolve(strict=True) for k in ('data_root','reference','map_dir')]
+    paths = checked_paths(sys.argv[1])
+    root, ref, maps = [paths[k] for k in ('data_root','reference','map_dir')]
     code = Path(__file__).resolve().parents[1]
-    if any(Path.cwd().is_relative_to(x) for x in (code,root,ref,maps)):
-        raise ValueError('Use a fresh run directory outside inputs and code')
     out = Path.cwd()/'products'
     out.mkdir()
     subprocess.run(['Rscript','--vanilla',str(code/'R/tpc.R'),'replay',str(root/'Polar cod TPC')],
