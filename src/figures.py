@@ -1,7 +1,6 @@
 """V5 vector layouts and supplementary panels adapted from equal-period figures."""
 import csv
 import json
-from pathlib import Path
 import subprocess
 
 import numpy as np
@@ -27,6 +26,9 @@ def render(root, maps, out, DATA, COUNTS, table, reference):
             with Image.open(out/f'{name}.png') as im, Image.open(reference/'figures'/f'{old}_equal20.png') as ref:
                 match = im.size==ref.size and im.tobytes()==ref.tobytes()
                 print(name, 'reference raster', ref.size, 'new raster', im.size, 'pixels equal:',match)
+
+                if not match:
+                    raise ValueError(f'Raster regression: {name}')
 
     # Original SI sizing and typography
     mpl.rcParams.update({'font.family':'DejaVu Sans','font.size':8,'axes.labelsize':8,
@@ -75,7 +77,6 @@ def render(root, maps, out, DATA, COUNTS, table, reference):
     save(fig,'FigureS1','Figure2_full_year_exposure')
     with (RUN_DIR/'figure2_period_SD.csv').open('w') as handle:
         writer=csv.DictWriter(handle,fieldnames=summary[0].keys());writer.writeheader();writer.writerows(summary)
-    import cartopy
     import cartopy.crs as ccrs
     from cartopy.io import shapereader
     from matplotlib.path import Path as MplPath
@@ -209,6 +210,16 @@ def render(root, maps, out, DATA, COUNTS, table, reference):
     with (tpc/'tpc_temperature_ranges.txt').open() as handle:
         warm = [float(r['t_max_C']) for r in csv.DictReader(handle,delimiter='\t') if r['side']=='warm']
     np.testing.assert_allclose(warm[:2],THRESHOLDS[2:])
+    # Linear warm-side crossings on the regenerated median response.
+    curve = fit['central_fit_pct']
+    peak = curve.argmax()
+    for fraction, threshold in zip((.80, .50), warm[:2]):
+        level = fraction*curve[peak]
+        index = peak + np.flatnonzero(curve[peak:] < level)[0]
+        cols = [index,index-1]
+        crossing = np.interp(level,curve[cols],fit['temp_C'][cols])
+        np.testing.assert_equal(round(crossing,3), threshold)
+        print('Warm crossing',fraction, crossing, 'rounded',threshold)
     fig = plt.figure(figsize=(512/72,535/72))
     fig.text(.016,.977,'a   Experimental thermal performance',size=10,weight='bold')
     ax = fig.add_axes([.103,.565,.856,.366])
@@ -231,7 +242,7 @@ def render(root, maps, out, DATA, COUNTS, table, reference):
     ax.text(.02,.98,r'$T_{\mathrm{opt}}=0.491$ °C; 95% CrI: −0.920 to 1.352 °C',
             color='#2078A8',ha='left',va='top',transform=ax.transAxes,fontsize=8)
     ax.set(xlabel='Temperature (°C)',ylabel='Normalized hatching success',xlim=(-1.15,9.15),ylim=(-.015,1.17))
-    legend=ax.legend(loc='upper right',frameon=False);ax.add_artist(legend)
+    ax.legend(loc='upper right',frameon=False)
     fig.legend(handles=[Patch(facecolor=c,label=n,alpha=.6) for c,n in zip(CLASS_COLORS,CLASS_NAMES)],
                title='Thermal-exposure categories',loc='lower center',ncol=5,frameon=False)
     annual = COUNTS['moving'].mean(axis=0)

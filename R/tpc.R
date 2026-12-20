@@ -7,23 +7,32 @@ setwd("tpc")
 if (args[1]=="replay") {
   x <- readRDS(paste0(r,'tpc_gauss_logit.rds'))
   sim <- methods::slot(x$fit,'sim')
-  draw <- function(n) unlist(lapply(seq_along(sim$samples),function(i) {v<-sim$samples[[i]][[n]];v[seq.int(sim$warmup2[i]+1,length(v))]}))
-  a<-draw('b_a_Intercept');b<-draw('b_b_Intercept');theta<-draw('b_toptc_Intercept');lambda<-draw('b_lsig_Intercept')
+  draw <- function(n) {
+    unlist(lapply(seq_along(sim$samples), function(i) {
+      v <- sim$samples[[i]][[n]]
+      v[seq.int(sim$warmup2[i]+1, length(v))]
+    }))
+  }
+  a<-draw('b_a_Intercept')
+  b<-draw('b_b_Intercept')
+  theta<-draw('b_toptc_Intercept')
+  lambda<-draw('b_lsig_Intercept')
   fs<-read.delim(paste0(r,'egg data R.txt'),check.names=FALSE)
-  stopifnot(isTRUE(all.equal(fs$temp-mean(fs$temp),x$data$temp_c)),isTRUE(all.equal(qlogis(pmin(pmax(fs$hatch,1e-6),1-1e-6)),x$data$logit_prop)));cat('TRANSFORMED_INPUT_MATCH:TRUE TRUE\n')
+  stopifnot(isTRUE(all.equal(fs$temp-mean(fs$temp),x$data$temp_c)),isTRUE(all.equal(qlogis(pmin(pmax(fs$hatch,1e-6),1-1e-6)),x$data$logit_prop)))
+  cat('TRANSFORMED_INPUT_MATCH:TRUE TRUE\n')
   grid<-seq(min(fs$temp),max(fs$temp),length.out=1000);kappa<-mean(fs$temp)
   MU<-vapply(grid,function(t)plogis(a+b*exp(-.5*((t-kappa-theta)/exp(lambda))^2)),numeric(length(a)))
   expected<-read.delim(paste0(r,'tpc_central_fit_95CI.txt'))
   got<-cbind(grid,100*apply(MU,2,median),100*apply(MU,2,quantile,.025),100*apply(MU,2,quantile,.975))
   cat('EXPORT_NAMES:',names(expected),'\nEXPORT_DIM:',dim(expected),'\n')
-  diff<-max(abs(as.matrix(expected)-got));cat('CURVE_4000_VALUES_MAX_ABS_DIFF:',format(diff,digits=15),'PASS:',diff<1e-8,'\n')
+  diff<-max(abs(as.matrix(expected)-got))
+  cat('CURVE_4000_VALUES_MAX_ABS_DIFF:',format(diff,digits=15),'PASS:',diff<1e-8,'\n')
   star<-grid[apply(MU,1,which.max)]
   vals<-round(c(median(star),quantile(star,c(.025,.975))),3)
-  old<-read.delim(paste0(r,'tpc_Tstar_summary.txt'));cat('TSTAR_COMPUTED:',vals,'\nTSTAR_SOURCE:',as.numeric(old[1,2:4]),'PASS:',all(vals==as.numeric(old[1,2:4])),'\n')
+  old<-read.delim(paste0(r,'tpc_Tstar_summary.txt'))
+  cat('TSTAR_COMPUTED:',vals,'\nTSTAR_SOURCE:',as.numeric(old[1,2:4]),'PASS:',all(vals==as.numeric(old[1,2:4])),'\n')
   cat('NO_REFIT:TRUE\n')
   stopifnot(diff<1e-8,all(vals==as.numeric(old[1,2:4])))
-
-
   colnames(got) <- names(expected)
   write.table(got,"tpc_central_fit_95CI.txt",sep="\t",quote=FALSE,row.names=FALSE)
   old[1,2:4] <- vals

@@ -1,5 +1,4 @@
 """Build numerical deliverables and fail on changes to the reference results."""
-import csv
 import hashlib
 import json
 from pathlib import Path
@@ -67,6 +66,7 @@ def audit(root, reference, out):
     tail = json.loads((results/'tail4-summary.json').read_text())
     table = table_s1(data['moving'])
     original = json.loads((results/'table1-summary.json').read_text())
+    verify(len(table)==8, 'region count')
     for row, main, last in zip(table,original,tail['table'],strict=True):
         for expected in (main,last):
             for key, value in expected.items():
@@ -77,6 +77,9 @@ def audit(root, reference, out):
                 else:
                     compare(row[key], value, key)
     pd.DataFrame(table).to_csv(out/'TableS1.csv',index=False)
+    columns = [f'{lo}-{hi}' for lo,hi in REGIONAL_PERIODS+[CFG['tail']]]
+    for item in table:
+        print('S1', item['region'], *(item[k] for k in columns), item['peak_period'])
     print('PASS TableS1 48 means/SD/CI/n, formatted cells and 8 peaks')
     summaries = []
     for row in json.loads((results/'overall-summary.json').read_text())+tail['overall']:
