@@ -1,0 +1,4 @@
+# Copy to an empty private run directory outside the repository.
+data_root: /readonly/input
+map_dir: /readonly/naturalearth
+reference: /readonly/equal20
