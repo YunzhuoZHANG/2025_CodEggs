@@ -1,0 +1,24 @@
+baselines: [fixed, moving]
+first_year: 1982
+years: 104
+calendar: noleap
+month_days: [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+periods: [[1982, 2001], [2002, 2021], [2022, 2041], [2042, 2061], [2062, 2081]]
+tail: [2082, 2085]
+classes: [Cold, Optimum, Moderate, High, Severe]
+bounds_c: [-0.920, 1.352, 2.119, 2.834]
+bootstrap: {draws: 20000, overall_seed_base: 100, regional_seed_base: 1000}
+tpc: {seed: 42, chains: 4, iterations: 4000}
+display_order: [0, 4, 7, 2, 3, 5, 1, 6]
+regions:
+  Franklin Bay: [11, 12, 1]
+  Western Greenland: [12]
+  Novaya Zemlya: [11]
+  Svalbard: [1, 2, 3]
+  Chukchi Sea: [12, 1, 2]
+  East Greenland: [12, 1, 2, 3]
+  Hudson Bay: [12, 1, 2]
+  Severnaya Zemlya: [9, 10]
+inputs_sha256:
+  fixed: 248fe9a521a4650266af9a3c1685345b4a6ed22da072e59f4c0f625b8bb200c5
+  moving: b422234e3de53cc902a5d9a7cd21d189df3df20a6fc624c3f540f7f41d1fdbd8
